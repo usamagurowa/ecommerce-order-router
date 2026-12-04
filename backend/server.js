@@ -1,13 +1,16 @@
 ﻿const express = require("express");
 const cors = require("cors");
+const fs = require("fs");
+const path = require("path");
 
 const app = express();
 const PORT = 5000;
+const STORE_PATH = path.join(__dirname, "store.json");
 
 app.use(cors());
 app.use(express.json());
 
-let products = [
+const defaultProducts = [
   {
     id: 1,
     name: "Mechanical Keychron K2 Keyboard",
@@ -64,14 +67,33 @@ let products = [
   },
 ];
 
-let orders = [];
+function loadStore() {
+  if (!fs.existsSync(STORE_PATH)) {
+    const initialState = { products: defaultProducts, orders: [] };
+    fs.writeFileSync(STORE_PATH, JSON.stringify(initialState, null, 2), "utf8");
+    return initialState;
+  }
+
+  const raw = fs.readFileSync(STORE_PATH, "utf8");
+  const parsed = JSON.parse(raw);
+  return {
+    products: Array.isArray(parsed.products) ? parsed.products : defaultProducts,
+    orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+  };
+}
+
+function saveStore(state) {
+  fs.writeFileSync(STORE_PATH, JSON.stringify(state, null, 2), "utf8");
+}
+
+let store = loadStore();
 
 app.get("/api/products", (req, res) => {
-  res.json(products);
+  res.json(store.products);
 });
 
 app.get("/api/orders", (req, res) => {
-  res.json(orders);
+  res.json(store.orders);
 });
 
 app.post("/api/orders", (req, res) => {
@@ -86,7 +108,7 @@ app.post("/api/orders", (req, res) => {
   }
 
   for (const item of items) {
-    const product = products.find((p) => p.id === item.id);
+    const product = store.products.find((p) => p.id === item.id);
     if (!product) {
       return res.status(404).json({ error: `Product ID ${item.id} not found.` });
     }
@@ -99,7 +121,7 @@ app.post("/api/orders", (req, res) => {
 
   let totalAmount = 0;
   const orderItems = items.map((item) => {
-    const product = products.find((p) => p.id === item.id);
+    const product = store.products.find((p) => p.id === item.id);
     product.stock -= item.quantity;
     const subtotal = Number((product.price * item.quantity).toFixed(2));
     totalAmount += subtotal;
@@ -113,19 +135,20 @@ app.post("/api/orders", (req, res) => {
   });
 
   const newOrder = {
-    orderId: `ORD-${1000 + orders.length + 1}`,
+    orderId: `ORD-${1000 + store.orders.length + 1}`,
     customerName: customerName.trim(),
     items: orderItems,
     totalAmount: Number(totalAmount.toFixed(2)),
     createdAt: new Date().toISOString(),
   };
 
-  orders.unshift(newOrder);
+  store.orders.unshift(newOrder);
+  saveStore(store);
 
   res.status(201).json({
     message: "Order placed successfully!",
     order: newOrder,
-    updatedProducts: products,
+    updatedProducts: store.products,
   });
 });
 
