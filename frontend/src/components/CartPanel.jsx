@@ -2,99 +2,145 @@
 
 export default function CartPanel({
   cart,
-  orders,
+  onUpdateQty,
   onRemoveItem,
-  onSubmitOrder,
+  onPlaceOrder,
   submitting,
-  statusMessage,
+  feedback,
+  recentOrders,
 }) {
   const [customerName, setCustomerName] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
 
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const totalAmount = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
 
-  const handleCheckout = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    const success = await onSubmitOrder(customerName);
-    if (success) {
-      setCustomerName("");
-    }
+    onPlaceOrder(customerName, () => setCustomerName(""));
   };
 
+  const normalizedQuery = orderQuery.trim().toLowerCase();
+  const filteredOrders = (recentOrders || []).filter((order) => {
+    if (!normalizedQuery) return true;
+    return (
+      order.orderId.toLowerCase().includes(normalizedQuery) ||
+      order.customerName.toLowerCase().includes(normalizedQuery)
+    );
+  });
+
   return (
-    <aside className="order-sidebar">
-      <div className="panel-card">
-        <h2>Active Order Cart ({cart.reduce((s, i) => s + i.quantity, 0)})</h2>
+    <aside className="sidebar-column">
+      <div className="panel-box">
+        <h2>Active Order Cart</h2>
 
         {cart.length === 0 ? (
-          <p className="muted-text">Select products from the catalog to build an order.</p>
+          <p className="empty-note">
+            Your order cart is empty. Add items from the catalog to route an order.
+          </p>
         ) : (
           <ul className="cart-list">
             {cart.map((item) => (
               <li key={item.id} className="cart-item">
                 <div>
                   <strong>{item.name}</strong>
-                  <span>
-                    {item.quantity} × ${item.price.toFixed(2)}
+                  <span className="cart-meta">
+                    ${item.price.toFixed(2)} x {item.quantity} = $
+                    {(item.price * item.quantity).toFixed(2)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="remove-btn"
-                  onClick={() => onRemoveItem(item.id)}
-                >
-                  ✕
-                </button>
+                <div className="cart-actions">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateQty(item.id, item.quantity - 1)}
+                  >
+                    -
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateQty(item.id, item.quantity + 1)}
+                    disabled={item.quantity >= item.stock}
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="remove-btn"
+                    onClick={() => onRemoveItem(item.id)}
+                  >
+                    X
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
 
-        <div className="total-bar">
+        <div className="total-row">
           <span>Order Total</span>
-          <strong>${total.toFixed(2)}</strong>
+          <strong>${totalAmount.toFixed(2)}</strong>
         </div>
 
-        <form onSubmit={handleCheckout} className="checkout-form">
+        <form onSubmit={handleSubmit} className="checkout-form">
           <input
             type="text"
-            placeholder="Customer / Developer Name"
+            placeholder="Customer or company name..."
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
-            required
+            disabled={submitting || cart.length === 0}
           />
           <button
             type="submit"
-            className="checkout-btn"
-            disabled={cart.length === 0 || submitting}
+            className="submit-order-btn"
+            disabled={submitting || cart.length === 0}
           >
-            {submitting ? "Routing POST /api/orders..." : "Place Order (POST)"}
+            {submitting ? "Routing Order..." : "Place Order (POST)"}
           </button>
         </form>
 
-        {statusMessage && (
-          <div className={`status-banner ${statusMessage.type}`}>
-            {statusMessage.text}
+        {feedback && (
+          <div className={`feedback-banner ${feedback.type}`}>
+            {feedback.text}
           </div>
         )}
       </div>
 
-      <div className="panel-card">
-        <h2>Recent API Orders ({orders.length})</h2>
-        {orders.length === 0 ? (
-          <p className="muted-text">No orders routed yet.</p>
+      <div className="panel-box">
+        <div className="orders-header">
+          <h2>Recent API Orders</h2>
+          <span className="order-count">{filteredOrders.length}</span>
+        </div>
+
+        {(recentOrders || []).length > 0 && (
+          <input
+            type="text"
+            className="order-search-input"
+            placeholder="Search by customer or ORD-#..."
+            value={orderQuery}
+            onChange={(e) => setOrderQuery(e.target.value)}
+          />
+        )}
+
+        {(recentOrders || []).length === 0 ? (
+          <p className="empty-note">No orders routed yet.</p>
+        ) : filteredOrders.length === 0 ? (
+          <p className="empty-note">No matching orders found.</p>
         ) : (
-          <div className="order-history">
-            {orders.map((ord) => (
-              <div key={ord.orderId} className="order-entry">
-                <div className="order-entry-top">
-                  <span className="order-id">{ord.orderId}</span>
-                  <strong>${ord.totalAmount.toFixed(2)}</strong>
+          <ul className="order-history">
+            {filteredOrders.map((order) => (
+              <li key={order.orderId} className="order-record">
+                <div className="order-top">
+                  <strong>{order.orderId}</strong>
+                  <span>${order.totalAmount.toFixed(2)}</span>
                 </div>
-                <p>Customer: {ord.customerName}</p>
-                <small>{ord.items.length} line item(s) • Stock synced</small>
-              </div>
+                <p className="order-customer">
+                  {order.customerName} - {order.items.length} item(s)
+                </p>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </aside>
