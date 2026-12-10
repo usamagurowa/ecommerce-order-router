@@ -3,7 +3,7 @@ import ProductCard from "./components/ProductCard";
 import CartPanel from "./components/CartPanel";
 import "./App.css";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 export default function App() {
   const [products, setProducts] = useState([]);
@@ -105,7 +105,7 @@ export default function App() {
           <h1>DevGear Catalog &amp; Order Router</h1>
         </div>
         <div className="api-badge">
-          <span className="dot"></span> API: localhost:5000
+          <span className="dot"></span> API: {import.meta.env.VITE_API_URL ? "Live Render API" : "localhost:5000"}
         </div>
       </header>
 
@@ -155,3 +155,4 @@ export default function App() {
     </div>
   );
 }
+
